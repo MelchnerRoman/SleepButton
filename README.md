@@ -3,9 +3,13 @@
 A persistent floating button that puts your screen to sleep (locks it) instantly with one tap.
 Works on top of all other apps. Draggable. Snaps to screen edges.
 
-Built for Android head units / car radios: their displays often stay at full brightness at
-night with no easy way to just turn the screen off, so this puts a one-tap "sleep" button
+Built for Android head units / car radios / car stereos (aftermarket double-DIN units,
+Android Auto boxes, etc.): their displays often stay at full brightness at night with no
+easy way to just turn the screen off, so this puts a one-tap "sleep" / screen-off button
 always on top.
+
+**Keywords:** android screen lock, screen off button, car radio dimmer, head unit night mode,
+floating overlay button, android auto screen off, double-DIN screen lock, car stereo brightness fix.
 
 ---
 
