@@ -1,15 +1,12 @@
 package com.sleepbutton.app
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityServiceInfo
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -75,8 +72,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshUi() {
-        val hasOverlay = Settings.canDrawOverlays(this)
-        val hasAccessibility = isAccessibilityEnabled()
+        val hasOverlay = PermissionUtils.hasOverlayPermission(this)
+        val hasAccessibility = PermissionUtils.hasAccessibilityPermission(this)
         val allGranted = hasOverlay && hasAccessibility
 
         btnOverlay.text = if (hasOverlay) getString(R.string.granted) else getString(R.string.grant)
@@ -104,11 +101,5 @@ class MainActivity : AppCompatActivity() {
             btnToggle.text = getString(R.string.btn_start)
             btnToggle.backgroundTintList = getColorStateList(R.color.colorAccent)
         }
-    }
-
-    private fun isAccessibilityEnabled(): Boolean {
-        val am = getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
-        val services = am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-        return services.any { it.resolveInfo.serviceInfo.packageName == packageName }
     }
 }

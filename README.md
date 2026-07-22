@@ -26,6 +26,8 @@ no need to build it yourself. Sideload it (enable "install from unknown sources"
 - **Tap to sleep** – single tap locks/sleeps screen immediately
 - **Haptic feedback** – subtle vibration confirms the tap
 - **Persistent service** – survives app switching; notification with quick Stop action
+- **Auto-start on boot** – if both permissions are already granted, the button comes back
+  automatically after the head unit reboots
 - **Dark space UI** – minimal setup screen
 
 ---
