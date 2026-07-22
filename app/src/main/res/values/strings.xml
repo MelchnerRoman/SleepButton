@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Sleep Button</string>
+    <string name="accessibility_service_label">Sleep Button – Screen Lock</string>
+    <string name="accessibility_service_description">Allows Sleep Button to lock/sleep the screen when you tap the floating button. No other data is accessed.</string>
+    <string name="channel_name">Sleep Button Service</string>
+    <string name="channel_desc">Keeps the floating sleep button running</string>
+    <string name="notif_title">Sleep Button active</string>
+    <string name="notif_text">Tap the floating button to sleep the screen</string>
+    <string name="btn_start">Start Floating Button</string>
+    <string name="btn_stop">Stop Floating Button</string>
+    <string name="step1_title">Step 1 – Draw Over Other Apps</string>
+    <string name="step1_desc">Required to show the floating button on top of every app.</string>
+    <string name="step2_title">Step 2 – Accessibility Permission</string>
+    <string name="step2_desc">Required to lock/sleep the screen instantly (no Device Admin needed).</string>
+    <string name="grant">Grant</string>
+    <string name="granted">✓ Granted</string>
+    <string name="status_ready">Ready! Both permissions granted.</string>
+    <string name="status_missing">Grant the permissions above, then start the button.</string>
+</resources>

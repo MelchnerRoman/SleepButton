@@ -1,0 +1,15 @@
+<resources>
+    <style name="Theme.SleepButton" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
+        <item name="colorPrimary">#1A1A2E</item>
+        <item name="colorPrimaryVariant">#16213E</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">#4FC3F7</item>
+        <item name="colorOnSecondary">#000000</item>
+        <item name="android:statusBarColor">@color/colorPrimaryVariant</item>
+    </style>
+    <color name="colorPrimary">#1A1A2E</color>
+    <color name="colorPrimaryVariant">#16213E</color>
+    <color name="colorAccent">#4FC3F7</color>
+    <color name="white">#FFFFFF</color>
+    <color name="button_bg">#2D2D44</color>
+</resources>

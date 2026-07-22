@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Scaled down and centered to sit inside the adaptive icon safe zone -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.7"
+        android:scaleY="0.7">
+        <path
+            android:fillColor="#4FC3F7"
+            android:pathData="M54,20 C38.536,20 26,32.536 26,48 C26,63.464 38.536,76 54,76
+                              C59.2,76 64.08,74.48 68.16,71.84
+                              C60.08,69.36 54.24,61.84 54.24,52.96
+                              C54.24,41.84 63.12,32.72 74.4,32.4
+                              C69.04,25.04 62,20 54,20 Z" />
+        <path
+            android:fillColor="#4FC3F7"
+            android:pathData="M76,26 L77.5,30 L82,30 L78.5,33 L80,37 L76,34.5 L72,37 L73.5,33 L70,30 L74.5,30 Z" />
+        <path
+            android:fillColor="#4FC3F7"
+            android:pathData="M83,48 L84,50.5 L87,50.5 L84.8,52.2 L85.8,55 L83,53.3 L80.2,55 L81.2,52.2 L79,50.5 L82,50.5 Z" />
+        <path
+            android:fillColor="#4FC3F7"
+            android:pathData="M30,82 L38,82 L30,90 L38,90 M33,75 L39,75 L33,82 L39,82 M36,70 L40,70 L36,75 L40,75" />
+    </group>
+</vector>
