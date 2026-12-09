@@ -1,117 +1,75 @@
-# 🌙 Sleep Button – Android App
+# 🌙 Night Dimmer (Sleep Button) – Android App
 
-A persistent floating button that puts your screen to sleep (locks it) instantly with one tap.
-Works on top of all other apps. Draggable. Snaps to screen edges.
-
-Built for Android head units / car radios / car stereos (aftermarket double-DIN units,
-Android Auto boxes, etc.): their displays often stay at full brightness at night with no
-easy way to just turn the screen off, so this puts a one-tap "sleep" / screen-off button
-always on top.
-
-**Keywords:** android screen lock, screen off button, car radio dimmer, head unit night mode,
-floating overlay button, android auto screen off, double-DIN screen lock, car stereo brightness fix.
+A persistent floating button designed for **Android car radios / head units** that darkens your display at night below the hardware minimum brightness, **without putting the radio to sleep or locking the screen**.
 
 ---
 
-## Download
+## Why this exists
 
-Grab the latest APK from [Releases](https://github.com/MelchnerRoman/SleepButton/releases/latest) —
-no need to build it yourself. Sideload it (enable "install from unknown sources" if prompted).
+Aftermarket Android car head units (Allwinner, TS10/Topway, FYT/Joying/TEYES, Rockchip PX5/PX6, etc.) have an infamous issue:
+1. **The minimum screen brightness is blinding at night**: Even at 0% brightness in Android settings, cheap LCD panels are glaringly bright in a dark car.
+2. **Locking or sleeping breaks the head unit**: Car radios don't have physical power buttons. Putting them to "sleep" or turning off the hardware backlight often cuts power to the touch digitizer, making it impossible to wake the screen back up by tapping!
+
+**Night Dimmer solves this cleanly:**
+- Draws a software dimming filter directly over the screen via an overlay.
+- Never puts the Android system to sleep.
+- Never powers down the hardware backlight or touch digitizer.
+- Audio (Radio, Spotify) and navigation (Google Maps, Waze) keep running smoothly.
 
 ---
 
 ## Features
-- **Floating moon button** – always visible, overlays every app
-- **Drag & snap** – drag anywhere, snaps to left/right edge on release
-- **Tap to sleep** – single tap locks/sleeps screen immediately
-- **Haptic feedback** – subtle vibration confirms the tap
-- **Persistent service** – survives app switching; notification with quick Stop action
-- **Auto-start on boot** – if both permissions are already granted, the button comes back
-  automatically after the head unit reboots
-- **Dark space UI** – minimal setup screen
+
+- **🌙 Floating Toggle Button** – Stays on top of all apps, draggable, snaps to left/right screen edges. Tap once to toggle night mode.
+- **🕒 Auto Night Schedule (Winter & Twilight)**:
+  - **Selectable automatic scheduling**: Automatically dims the screen at night and during early winter sunsets (**late afternoon ~16:24 / 4:24 PM**) based on your current timezone and day of year.
+  - Automatically restores normal daytime brightness at sunrise (~07:45 AM in winter, ~05:15 AM in summer).
+  - Shows today's calculated schedule directly in the settings UI.
+  - You can still tap the floating button at any time to temporarily override or toggle the dimmer manually.
+- **2 Dimming Modes**:
+  1. **Night Dimmer (Touch-Through) [Default & Recommended]**:
+     - Dims the entire screen below the hardware minimum.
+     - **Touches pass directly through** to Google Maps, music, and car launcher!
+     - Tap the floating button anytime to toggle night mode on/off.
+  2. **Screen Blackout (Tap to Wake)**:
+     - Darkens the entire display like a screensaver.
+     - **Tap anywhere on the screen** to instantly restore normal brightness.
+     - Because hardware backlight is not killed, touch response is 100% reliable.
+- **Customizable Darkness**: Slider from 15% to 95% with quick presets:
+  - **50% Mild**
+  - **75% Night Drive (Recommended)**
+  - **90% Deep Dark**
+- **Notification Quick Toggle**: Toggle night mode or stop the service right from your car radio's pull-down status bar.
+- **Auto-start on boot**: Automatically restores the floating button when your car powers on.
+- **No Accessibility Service required**: Only requires the standard "Draw over other apps" (Overlay) permission.
 
 ---
 
 ## Requirements
+
 - Android 8.0+ (API 26+)
-- Two one-time permissions (no root, no Device Admin):
-  1. **Draw Over Other Apps** – for the floating overlay
-  2. **Accessibility Service** – to call `lockScreen()` system action
+- One permission: **Draw Over Other Apps** (Overlay Permission)
 
 ---
 
 ## Build Instructions
 
-### Android Studio (recommended)
-1. Open Android Studio → **File → Open** → select the `SleepButton` folder
-2. Wait for Gradle sync to complete
-3. Connect your Android device (USB debugging on) or start an emulator
-4. Press **Run ▶**
-
 ### Command line
 ```bash
-cd SleepButton
 ./gradlew assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
-adb install app/build/outputs/apk/debug/app-debug.apk
+# APK output: app/build/outputs/apk/debug/app-debug.apk
 ```
 
 ---
 
-## First-time Setup (in the app)
+## Setup (in the app)
 
-1. **Grant "Draw Over Other Apps"** → tap Grant → toggle the app on → back
-2. **Grant Accessibility** → tap Grant → find "Sleep Button – Screen Lock" → enable it → back
-3. Tap **Start Floating Button**
-4. The 🌙 button appears – tap it to sleep, drag it to move
-
----
-
-## Project Structure
-
-```
-app/src/main/
-├── AndroidManifest.xml
-├── java/com/sleepbutton/app/
-│   ├── MainActivity.kt          ← Setup & permission UI
-│   ├── FloatingButtonService.kt ← Foreground service + overlay button
-│   └── LockScreenService.kt     ← Accessibility service (screen lock)
-└── res/
-    ├── layout/
-    │   ├── activity_main.xml
-    │   └── layout_float_button.xml
-    ├── drawable/
-    │   ├── ic_sleep.xml          ← Moon icon (vector)
-    │   └── bg_float_button.xml   ← Circular button background
-    ├── xml/
-    │   └── accessibility_service_config.xml
-    └── values/
-        ├── strings.xml
-        └── themes.xml
-```
-
----
-
-## How the screen lock works
-
-This app uses Android's **Accessibility Service API**:
-```kotlin
-performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
-```
-This is the same mechanism used by many assistive apps to lock the screen
-without requiring Device Administrator privileges. No user data is accessed.
-
----
-
-## Customization tips
-
-| What | Where |
-|------|-------|
-| Button size | `layout_float_button.xml` – change `56dp` |
-| Button color | `bg_float_button.xml` – change `#CC1A1A2E` / `#4FC3F7` |
-| Starting position | `FloatingButtonService.kt` – change `params.y = 300` |
-| Disable snap-to-edge | Remove `snapToEdge()` call in `ACTION_UP` |
-| Disable vibration | Remove `vibrate()` call in `ACTION_UP` |
+1. Open the app and grant **Draw Over Other Apps** permission.
+2. Choose your preferred darkness level (default 75% is recommended for night driving).
+3. Optionally enable **Auto Night Schedule (Winter & Twilight)** for automatic sunset-to-sunrise dimming.
+4. Tap **Start Floating Dimmer**.
+5. The 🌙 button appears! Drag it to your preferred corner.
+6. Tap it once while driving at night to dim the screen; tap it again to restore brightness.
 
 ---
 

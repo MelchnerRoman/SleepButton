@@ -24,3 +24,6 @@ key.properties
 # Misc
 captures/
 .DS_Store
+.android_home/
+.gradle_home/
+.local_sdk/

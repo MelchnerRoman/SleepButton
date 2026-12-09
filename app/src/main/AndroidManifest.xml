@@ -34,6 +34,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Touch-to-wake blackout display screen (essential for car head units) -->
+        <activity
+            android:name=".ScreenOffActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:showOnLockScreen="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:launchMode="singleInstance" />
+
         <!-- Floating button foreground service -->
         <service
             android:name=".FloatingButtonService"
