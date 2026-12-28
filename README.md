@@ -4,43 +4,49 @@ A persistent floating button designed for **Android car radios / head units** th
 
 ---
 
+## Download
+
+Grab the latest APK from [Releases](https://github.com/MelchnerRoman/SleepButton/releases/latest) (no need to build from source). Sideload it on your Android head unit.
+
+---
+
 ## Why this exists
 
-Aftermarket Android car head units (Allwinner, TS10/Topway, FYT/Joying/TEYES, Rockchip PX5/PX6, etc.) have an infamous issue:
-1. **The minimum screen brightness is blinding at night**: Even at 0% brightness in Android settings, cheap LCD panels are glaringly bright in a dark car.
-2. **Locking or sleeping breaks the head unit**: Car radios don't have physical power buttons. Putting them to "sleep" or turning off the hardware backlight often cuts power to the touch digitizer, making it impossible to wake the screen back up by tapping!
+Aftermarket Android car head units (Allwinner, TS10/Topway, FYT/Joying/TEYES, Rockchip PX5/PX6, etc.) have two common issues:
+1. **The minimum screen brightness is blinding at night**: Even at 0% in Android settings, cheap LCD panels remain painfully bright in an unlit vehicle cabin.
+2. **Locking or sleeping breaks the head unit**: Car radios don't have physical power/wake buttons. Standard Android screen lock (`lockScreen()`) or forcing hardware backlight to zero powers down the touch digitizer, making it impossible to wake the screen back up by tapping.
 
 **Night Dimmer solves this cleanly:**
-- Draws a software dimming filter directly over the screen via an overlay.
+- Draws a software dimming filter directly over the screen via a `WindowManager` overlay.
 - Never puts the Android system to sleep.
 - Never powers down the hardware backlight or touch digitizer.
-- Audio (Radio, Spotify) and navigation (Google Maps, Waze) keep running smoothly.
+- Audio (Radio, Spotify) and navigation (Google Maps, Waze) keep running smoothly without interruption.
 
 ---
 
 ## Features
 
-- **🌙 Floating Toggle Button** – Stays on top of all apps, draggable, snaps to left/right screen edges. Tap once to toggle night mode.
+- **🌙 Floating Toggle Button** – Always accessible, draggable, snaps to screen edges. Single tap toggles night mode. Button icon turns into ☀️ when dimming is active.
 - **🕒 Auto Night Schedule (Winter & Twilight)**:
-  - **Selectable automatic scheduling**: Automatically dims the screen at night and during early winter sunsets (**late afternoon ~16:24 / 4:24 PM**) based on your current timezone and day of year.
+  - Automatically dims the display at night and during early winter sunsets (**late afternoon ~16:24 / 4:24 PM**) based on your current timezone and day of year.
   - Automatically restores normal daytime brightness at sunrise (~07:45 AM in winter, ~05:15 AM in summer).
   - Shows today's calculated schedule directly in the settings UI.
-  - You can still tap the floating button at any time to temporarily override or toggle the dimmer manually.
+  - Manual taps on the floating button always take precedence and are respected until the next scheduled transition.
 - **2 Dimming Modes**:
   1. **Night Dimmer (Touch-Through) [Default & Recommended]**:
-     - Dims the entire screen below the hardware minimum.
-     - **Touches pass directly through** to Google Maps, music, and car launcher!
+     - Dims the screen below minimum brightness.
+     - **Touches pass directly through** to Google Maps, music, and your car launcher (`FLAG_NOT_TOUCHABLE`).
      - Tap the floating button anytime to toggle night mode on/off.
   2. **Screen Blackout (Tap to Wake)**:
      - Darkens the entire display like a screensaver.
      - **Tap anywhere on the screen** to instantly restore normal brightness.
-     - Because hardware backlight is not killed, touch response is 100% reliable.
+     - Because hardware backlight is not killed, touch response is immediate and 100% reliable.
 - **Customizable Darkness**: Slider from 15% to 95% with quick presets:
   - **50% Mild**
   - **75% Night Drive (Recommended)**
   - **90% Deep Dark**
 - **Notification Quick Toggle**: Toggle night mode or stop the service right from your car radio's pull-down status bar.
-- **Auto-start on boot**: Automatically restores the floating button when your car powers on.
+- **Auto-start on boot & Quickboot**: Starts automatically on cold boot (`BOOT_COMPLETED`) as well as MediaTek ignition resume (`QUICKBOOT_POWERON`).
 - **No Accessibility Service required**: Only requires the standard "Draw over other apps" (Overlay) permission.
 
 ---
@@ -48,16 +54,32 @@ Aftermarket Android car head units (Allwinner, TS10/Topway, FYT/Joying/TEYES, Ro
 ## Requirements
 
 - Android 8.0+ (API 26+)
-- One permission: **Draw Over Other Apps** (Overlay Permission)
+- One permission: **Draw Over Other Apps** (`SYSTEM_ALERT_WINDOW`)
 
 ---
 
-## Build Instructions
+## Project Structure
 
-### Command line
-```bash
-./gradlew assembleDebug
-# APK output: app/build/outputs/apk/debug/app-debug.apk
+```
+app/src/
+├── main/
+│   ├── AndroidManifest.xml
+│   ├── java/com/sleepbutton/app/
+│   │   ├── MainActivity.kt          ← Setup, darkness slider & schedule UI
+│   │   ├── FloatingButtonService.kt ← Foreground overlay service & dimmer filter
+│   │   ├── SeasonalSchedule.kt      ← Timezone & solar declination schedule calculator
+│   │   ├── BootReceiver.kt          ← Auto-start for BOOT_COMPLETED & QUICKBOOT_POWERON
+│   │   └── PermissionUtils.kt       ← Overlay permission checks
+│   └── res/
+│       ├── layout/
+│       │   ├── activity_main.xml
+│       │   └── layout_float_button.xml
+│       └── drawable/
+│           ├── ic_sleep.xml          ← Moon icon
+│           └── ic_sun.xml            ← Sun icon (shown when dimmed)
+└── test/
+    └── java/com/sleepbutton/app/
+        └── SeasonalScheduleTest.kt   ← Winter & summer schedule unit tests
 ```
 
 ---
@@ -65,11 +87,20 @@ Aftermarket Android car head units (Allwinner, TS10/Topway, FYT/Joying/TEYES, Ro
 ## Setup (in the app)
 
 1. Open the app and grant **Draw Over Other Apps** permission.
-2. Choose your preferred darkness level (default 75% is recommended for night driving).
+2. Choose your preferred darkness level (75% recommended for night driving).
 3. Optionally enable **Auto Night Schedule (Winter & Twilight)** for automatic sunset-to-sunrise dimming.
 4. Tap **Start Floating Dimmer**.
-5. The 🌙 button appears! Drag it to your preferred corner.
-6. Tap it once while driving at night to dim the screen; tap it again to restore brightness.
+5. Drag the 🌙 button to your preferred corner. Tap it anytime while driving to toggle night mode.
+
+---
+
+## Build Instructions
+
+### Command line
+```bash
+./gradlew test assembleDebug
+# APK output: app/build/outputs/apk/debug/app-debug.apk
+```
 
 ---
 
