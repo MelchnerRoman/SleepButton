@@ -6,12 +6,14 @@
     <!-- Foreground service to keep button alive -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <!-- Keep CPU awake briefly during lock -->
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Haptic tap confirmation -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Post notification for foreground service (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Optional: one-time "Use my location" lookup for exact sunset/sunrise times.
+         FINE as well as COARSE because most head units only have a GPS provider. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Auto-start the button after the head unit reboots -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -34,17 +36,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Touch-to-wake blackout display screen (essential for car head units) -->
-        <activity
-            android:name=".ScreenOffActivity"
-            android:exported="false"
-            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
-            android:showOnLockScreen="true"
-            android:turnScreenOn="true"
-            android:excludeFromRecents="true"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-            android:launchMode="singleInstance" />
-
         <!-- Floating button foreground service -->
         <service
             android:name=".FloatingButtonService"
@@ -64,20 +55,6 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
-
-        <!-- Accessibility service for screen lock -->
-        <service
-            android:name=".LockScreenService"
-            android:exported="true"
-            android:label="@string/accessibility_service_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
-        </service>
 
     </application>
 </manifest>

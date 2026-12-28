@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Build
@@ -31,6 +32,7 @@ import kotlin.math.abs
 class FloatingButtonService : Service() {
 
     private lateinit var windowManager: WindowManager
+    private val prefs: SharedPreferences by lazy { getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     private var floatView: View? = null
     private var dimmerView: View? = null
     private lateinit var floatParams: WindowManager.LayoutParams
@@ -45,18 +47,11 @@ class FloatingButtonService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var previewResetRunnable: Runnable? = null
 
+    // Last night/day state the schedule applied; null = schedule must (re)sync on next check.
     private var lastAutoAppliedNightState: Boolean? = null
 
     private val timeTickReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            when (intent?.action) {
-                Intent.ACTION_TIME_TICK,
-                Intent.ACTION_TIME_CHANGED,
-                Intent.ACTION_TIMEZONE_CHANGED -> {
-                    checkAutoSchedule(isScheduledTick = true)
-                }
-            }
-        }
+        override fun onReceive(context: Context?, intent: Intent?) = checkAutoSchedule()
     }
 
     companion object {
@@ -68,6 +63,16 @@ class FloatingButtonService : Service() {
         const val KEY_DIM_MODE = "dim_mode"
         const val KEY_AUTO_START = "auto_start"
         const val KEY_AUTO_SCHEDULE = "auto_schedule"
+        const val KEY_SUNSET_OFFSET = "sunset_offset_min"
+        const val KEY_SUNRISE_OFFSET = "sunrise_offset_min"
+        const val KEY_LATITUDE = "latitude"
+        const val KEY_LONGITUDE = "longitude"
+        private const val KEY_BUTTON_X = "button_x"
+        private const val KEY_BUTTON_Y = "button_y"
+
+        const val MIN_DARKNESS = 15
+        const val MAX_DARKNESS = 95
+        const val DEFAULT_DARKNESS = 75
 
         const val MODE_TOUCH_THROUGH = "touch_through"
         const val MODE_TAP_TO_WAKE = "tap_to_wake"
@@ -84,11 +89,27 @@ class FloatingButtonService : Service() {
             private set
         var isDimmed = false
             private set
+
+        /** Called on the main thread whenever [isRunning] changes (service start/stop is async). */
+        var onRunningChanged: (() -> Unit)? = null
+
+        /** The location saved by "Use my location", or null to derive it from the timezone. */
+        fun savedPosition(prefs: SharedPreferences): SeasonalSchedule.Position? =
+            if (prefs.contains(KEY_LATITUDE) && prefs.contains(KEY_LONGITUDE)) {
+                SeasonalSchedule.Position(
+                    prefs.getFloat(KEY_LATITUDE, 0f).toDouble(),
+                    prefs.getFloat(KEY_LONGITUDE, 0f).toDouble()
+                )
+            } else null
+
+        fun intent(context: Context, action: String): Intent =
+            Intent(context, FloatingButtonService::class.java).setAction(action)
     }
 
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        onRunningChanged?.invoke()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
         startForeground(NOTIF_ID, buildNotification())
@@ -98,78 +119,57 @@ class FloatingButtonService : Service() {
             return
         }
 
-        registerTimeReceiver()
-        addFloatingButton()
-        checkAutoSchedule(isScheduledTick = false)
-    }
-
-    private fun registerTimeReceiver() {
-        val filter = IntentFilter().apply {
+        registerReceiver(timeTickReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_TIME_TICK)
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        })
+        addFloatingButton()
+        checkAutoSchedule()
+    }
+
+    private fun getDarknessPercent(): Int =
+        prefs.getInt(KEY_DARKNESS, DEFAULT_DARKNESS).coerceIn(MIN_DARKNESS, MAX_DARKNESS)
+
+    /**
+     * Applies the schedule only when it crosses sunset/sunrise (or was just enabled / the service
+     * just started), so manual toggles and settings changes in between are left alone.
+     */
+    private fun checkAutoSchedule() {
+        if (!prefs.getBoolean(KEY_AUTO_SCHEDULE, false)) {
+            lastAutoAppliedNightState = null
+            return
         }
-        registerReceiver(timeTickReceiver, filter)
-    }
-
-    private fun getDarknessPercent(): Int {
-        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getInt(KEY_DARKNESS, 75).coerceIn(10, 95)
-    }
-
-    private fun getDimMode(): String {
-        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_DIM_MODE, MODE_TOUCH_THROUGH) ?: MODE_TOUCH_THROUGH
-    }
-
-    private fun isAutoScheduleEnabled(): Boolean {
-        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getBoolean(KEY_AUTO_SCHEDULE, false)
-    }
-
-    private fun checkAutoSchedule(isScheduledTick: Boolean) {
-        if (!isAutoScheduleEnabled()) return
-
-        val shouldBeNight = SeasonalSchedule.isNightTime()
-        if (!isScheduledTick) {
+        val shouldBeNight = SeasonalSchedule.isNightTime(
+            position = savedPosition(prefs),
+            sunsetOffsetMin = prefs.getInt(KEY_SUNSET_OFFSET, 0),
+            sunriseOffsetMin = prefs.getInt(KEY_SUNRISE_OFFSET, 0)
+        )
+        if (lastAutoAppliedNightState != shouldBeNight) {
             lastAutoAppliedNightState = shouldBeNight
-            if (shouldBeNight != isDimmed) {
-                toggleDimmer(shouldBeNight)
-            }
-        } else {
-            // On minute ticks, only toggle when schedule crosses sunset/sunrise threshold
-            if (lastAutoAppliedNightState != shouldBeNight) {
-                lastAutoAppliedNightState = shouldBeNight
-                toggleDimmer(shouldBeNight)
-            }
+            toggleDimmer(shouldBeNight)
         }
     }
 
     private fun addFloatingButton() {
-        val inflater = LayoutInflater.from(this)
-        floatView = inflater.inflate(R.layout.layout_float_button, null)
-
-        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
+        val view = LayoutInflater.from(this).inflate(R.layout.layout_float_button, null)
+        floatView = view
 
         floatParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            overlayType,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 0
-            y = 300
+            // Restore where the driver last parked the button (head units restart every ignition)
+            x = prefs.getInt(KEY_BUTTON_X, 0)
+            y = prefs.getInt(KEY_BUTTON_Y, 300)
         }
 
-        floatView?.setOnTouchListener { view, event ->
+        view.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     initialX = floatParams.x
@@ -189,20 +189,17 @@ class FloatingButtonService : Service() {
                     if (isDragging) {
                         floatParams.x = initialX + dx
                         floatParams.y = initialY + dy
-                        try {
-                            windowManager.updateViewLayout(view, floatParams)
-                        } catch (_: Exception) {}
+                        updateFloatLayout()
                     }
                     true
                 }
 
                 MotionEvent.ACTION_UP -> {
                     if (!isDragging) {
-                        // TAP → toggle night dimmer!
                         vibrate()
                         toggleDimmer()
                     } else {
-                        snapToEdge(floatParams)
+                        snapToEdge()
                     }
                     true
                 }
@@ -212,14 +209,20 @@ class FloatingButtonService : Service() {
         }
 
         try {
-            windowManager.addView(floatView, floatParams)
+            windowManager.addView(view, floatParams)
         } catch (_: Exception) {
             floatView = null
             stopSelf()
         }
     }
 
-    fun toggleDimmer(targetState: Boolean? = null) {
+    private fun updateFloatLayout() {
+        try {
+            floatView?.let { windowManager.updateViewLayout(it, floatParams) }
+        } catch (_: Exception) {}
+    }
+
+    private fun toggleDimmer(targetState: Boolean? = null) {
         val newState = targetState ?: !isDimmed
         if (newState == isDimmed) return
 
@@ -231,66 +234,50 @@ class FloatingButtonService : Service() {
             hideDimmerOverlay()
         }
 
-        updateButtonIcon()
-        updateNotification()
+        val iconRes = if (isDimmed) R.drawable.ic_sun else R.drawable.ic_sleep
+        floatView?.findViewById<ImageView>(R.id.ivMoon)?.setImageResource(iconRes)
+        getSystemService(NotificationManager::class.java).notify(NOTIF_ID, buildNotification())
     }
 
+    /** Adds the dimmer, or refreshes darkness and touch mode in place if it is already showing. */
     private fun showDimmerOverlay() {
-        val darkness = getDarknessPercent()
-        val mode = getDimMode()
-        val isTouchThrough = (mode == MODE_TOUCH_THROUGH)
+        val isTouchThrough = prefs.getString(KEY_DIM_MODE, MODE_TOUCH_THROUGH) != MODE_TAP_TO_WAKE
+        val color = Color.argb(getDarknessPercent() * 255 / 100, 0, 0, 0)
 
-        val alpha = ((darkness / 100f) * 255).toInt().coerceIn(0, 255)
-        val dimmer = View(this).apply {
-            setBackgroundColor(Color.argb(alpha, 0, 0, 0))
-        }
-
-        if (!isTouchThrough) {
-            // Screen Blackout / Tap to wake mode:
-            // Tapping anywhere immediately removes the dimmer and restores brightness!
-            dimmer.setOnTouchListener { _, event ->
-                if (event.action == MotionEvent.ACTION_DOWN) {
-                    toggleDimmer(false)
-                }
-                true
-            }
-        }
-
-        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
-
-        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS or
-                (if (isTouchThrough) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0)
-
-        val dimmerParams = WindowManager.LayoutParams(
+        val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
-            overlayType,
-            flags,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                    WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS or
+                    (if (isTouchThrough) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0),
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 0
-            y = 0
-            width = WindowManager.LayoutParams.MATCH_PARENT
-            height = WindowManager.LayoutParams.MATCH_PARENT
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
 
         try {
-            // Remove previous dimmer if any
-            dimmerView?.let { windowManager.removeView(it) }
+            dimmerView?.let {
+                it.setBackgroundColor(color)
+                windowManager.updateViewLayout(it, params)
+                return
+            }
+
+            val dimmer = View(this).apply {
+                setBackgroundColor(color)
+                // Tap-to-wake: only ever fires in blackout mode, FLAG_NOT_TOUCHABLE swallows it otherwise
+                setOnTouchListener { _, event ->
+                    if (event.action == MotionEvent.ACTION_DOWN) toggleDimmer(false)
+                    true
+                }
+            }
+            windowManager.addView(dimmer, params)
             dimmerView = dimmer
-            windowManager.addView(dimmer, dimmerParams)
 
             // Re-add floatView so it stays on top of the dimmer
             floatView?.let { fv ->
@@ -310,44 +297,18 @@ class FloatingButtonService : Service() {
         }
     }
 
-    private fun updateButtonIcon() {
-        val iconRes = if (isDimmed) R.drawable.ic_sun else R.drawable.ic_sleep
-        floatView?.findViewById<ImageView>(R.id.ivMoon)?.setImageResource(iconRes)
-    }
-
     private fun applySettingsUpdate() {
-        if (isDimmed && dimmerView != null) {
-            // If already dimmed, refresh opacity and touch-through flag immediately
-            val darkness = getDarknessPercent()
-            val alpha = ((darkness / 100f) * 255).toInt().coerceIn(0, 255)
-            dimmerView?.setBackgroundColor(Color.argb(alpha, 0, 0, 0))
-
-            val mode = getDimMode()
-            val isTouchThrough = (mode == MODE_TOUCH_THROUGH)
-
-            if (isTouchThrough) {
-                dimmerView?.setOnTouchListener(null)
-            } else {
-                dimmerView?.setOnTouchListener { _, event ->
-                    if (event.action == MotionEvent.ACTION_DOWN) {
-                        toggleDimmer(false)
-                    }
-                    true
-                }
-            }
-
-            showDimmerOverlay()
-        }
-
-        checkAutoSchedule(isScheduledTick = false)
+        if (isDimmed) showDimmerOverlay()
+        checkAutoSchedule()
     }
 
     private fun startPreview(durationMs: Long) {
+        // Already dimmed for real (not by a running preview): nothing to show, and nothing to undo.
+        if (isDimmed && previewResetRunnable == null) return
+
         cancelPreviewTimer()
         toggleDimmer(true)
-        val reset = Runnable {
-            toggleDimmer(false)
-        }
+        val reset = Runnable { toggleDimmer(false) }
         previewResetRunnable = reset
         mainHandler.postDelayed(reset, durationMs)
     }
@@ -359,7 +320,7 @@ class FloatingButtonService : Service() {
         }
     }
 
-    private fun snapToEdge(params: WindowManager.LayoutParams) {
+    private fun snapToEdge() {
         val screenWidth = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             windowManager.currentWindowMetrics.bounds.width()
         } else {
@@ -370,35 +331,22 @@ class FloatingButtonService : Service() {
         }
         val buttonWidth = floatView?.width ?: 160
 
-        val centerX = params.x + buttonWidth / 2
-        params.x = if (centerX < screenWidth / 2) 0 else screenWidth - buttonWidth
+        val centerX = floatParams.x + buttonWidth / 2
+        floatParams.x = if (centerX < screenWidth / 2) 0 else screenWidth - buttonWidth
+        updateFloatLayout()
 
-        floatView?.let {
-            try {
-                windowManager.updateViewLayout(it, params)
-            } catch (_: Exception) {}
-        }
+        prefs.edit().putInt(KEY_BUTTON_X, floatParams.x).putInt(KEY_BUTTON_Y, floatParams.y).apply()
     }
 
     private fun vibrate() {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val manager = getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager
-                manager.defaultVibrator.vibrate(
-                    VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE)
-                )
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
             } else {
                 @Suppress("DEPRECATION")
-                val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(
-                        VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE)
-                    )
-                } else {
-                    @Suppress("DEPRECATION")
-                    vibrator.vibrate(40)
-                }
+                getSystemService(VIBRATOR_SERVICE) as Vibrator
             }
+            vibrator.vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE))
         } catch (_: Exception) {}
     }
 
@@ -409,18 +357,10 @@ class FloatingButtonService : Service() {
             PendingIntent.FLAG_IMMUTABLE
         )
         val toggleIntent = PendingIntent.getService(
-            this, 1,
-            Intent(this, FloatingButtonService::class.java).apply {
-                action = ACTION_TOGGLE_DIM
-            },
-            PendingIntent.FLAG_IMMUTABLE
+            this, 1, intent(this, ACTION_TOGGLE_DIM), PendingIntent.FLAG_IMMUTABLE
         )
         val stopIntent = PendingIntent.getService(
-            this, 2,
-            Intent(this, FloatingButtonService::class.java).apply {
-                action = ACTION_STOP
-            },
-            PendingIntent.FLAG_IMMUTABLE
+            this, 2, intent(this, ACTION_STOP), PendingIntent.FLAG_IMMUTABLE
         )
 
         val contentText = if (isDimmed) {
@@ -441,11 +381,6 @@ class FloatingButtonService : Service() {
             .build()
     }
 
-    private fun updateNotification() {
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.notify(NOTIF_ID, buildNotification())
-    }
-
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
@@ -454,36 +389,26 @@ class FloatingButtonService : Service() {
         ).apply {
             description = getString(R.string.channel_desc)
         }
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(channel)
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> {
-                stopSelf()
-            }
+            ACTION_STOP -> stopSelf()
             ACTION_TOGGLE_DIM -> {
                 vibrate()
                 toggleDimmer()
             }
-            ACTION_UPDATE_SETTINGS -> {
-                applySettingsUpdate()
-            }
-            ACTION_PREVIEW -> {
-                val duration = intent.getLongExtra(EXTRA_PREVIEW_MS, 3000L)
-                startPreview(duration)
-            }
+            ACTION_UPDATE_SETTINGS -> applySettingsUpdate()
+            ACTION_PREVIEW -> startPreview(intent.getLongExtra(EXTRA_PREVIEW_MS, 3000L))
         }
         return START_STICKY
     }
 
     override fun onDestroy() {
-        isRunning = false
         try {
             unregisterReceiver(timeTickReceiver)
         } catch (_: Exception) {}
-        cancelPreviewTimer()
         hideDimmerOverlay()
         floatView?.let {
             try {
@@ -491,6 +416,10 @@ class FloatingButtonService : Service() {
             } catch (_: Exception) {}
             floatView = null
         }
+        // Static state must not outlive the service, or the next start believes it is still dimmed
+        isDimmed = false
+        isRunning = false
+        onRunningChanged?.invoke()
         super.onDestroy()
     }
 
