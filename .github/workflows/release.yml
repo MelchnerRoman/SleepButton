@@ -47,7 +47,7 @@ jobs:
           EOF
 
       - name: Build signed release APK
-        run: ./gradlew assembleRelease
+        run: ./gradlew test assembleRelease
 
       - name: Rename APK
         run: cp app/build/outputs/apk/release/app-release.apk SleepButton-${{ github.ref_name }}.apk

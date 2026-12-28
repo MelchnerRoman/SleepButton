@@ -22,13 +22,18 @@
     <string name="mode_tap_to_wake_title">Screen Blackout (Tap anywhere to restore)</string>
     <string name="mode_tap_to_wake_desc">Darkens the entire screen. Tap anywhere on the screen to instantly wake it back up. Radio and music keep playing.</string>
     <string name="auto_schedule_title">Auto Night Schedule (Winter &amp; Twilight)</string>
-    <string name="auto_schedule_desc">Automatically dims screen at night and during early winter dusk (late afternoon) based on your timezone.</string>
+    <string name="auto_schedule_desc">Automatically dims the screen from sunset to sunrise, calculated for your timezone\'s main city or your own location.</string>
+    <string name="use_location_btn">Use my location</string>
+    <string name="location_searching">Looking for your location…</string>
+    <string name="location_saved">Location saved – schedule updated</string>
+    <string name="location_failed">Could not get a location. Check that location is switched on and try again with a GPS fix.</string>
+    <string name="offset_desc">Fine-tune, e.g. to dim a little before sunset:</string>
+    <string name="sunset_offset_label">Dim at dusk: %1$s</string>
+    <string name="sunrise_offset_label">Restore at dawn: %1$s</string>
     <string name="auto_start_title">Auto-start on boot</string>
     <string name="auto_start_desc">Automatically restores the floating button after the car radio starts up.</string>
     <string name="preview_btn">Preview Dimmer (3 sec)</string>
     <string name="preset_50">50% Mild</string>
     <string name="preset_75">75% Night</string>
     <string name="preset_90">90% Dark</string>
-    <string name="accessibility_service_label">Night Dimmer</string>
-    <string name="accessibility_service_description">Legacy accessibility hook</string>
 </resources>

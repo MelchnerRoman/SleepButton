@@ -26,11 +26,13 @@ Aftermarket Android car head units (Allwinner, TS10/Topway, FYT/Joying/TEYES, Ro
 
 ## Features
 
-- **🌙 Floating Toggle Button** – Always accessible, draggable, snaps to screen edges. Single tap toggles night mode. Button icon turns into ☀️ when dimming is active.
+- **🌙 Floating Toggle Button** – Always accessible, draggable, snaps to screen edges and remembers its position across restarts. Single tap toggles night mode. Button icon turns into ☀️ when dimming is active.
 - **🕒 Auto Night Schedule (Winter & Twilight)**:
-  - Automatically dims the display at night and during early winter sunsets (**late afternoon ~16:24 / 4:24 PM**) based on your current timezone and day of year.
-  - Automatically restores normal daytime brightness at sunrise (~07:45 AM in winter, ~05:15 AM in summer).
+  - Automatically dims the display at sunset and restores normal brightness at sunrise, using real solar calculations for the current date.
+  - Works out of the box from your **timezone** (uses the coordinates of the timezone's main city).
+  - Tap **Use my location** once for exact times where you actually drive. The position is read once, rounded to ~11 km and stored on the device only; the app has no internet access.
   - Shows today's calculated schedule directly in the settings UI.
+  - **Manual offsets**: shift the dusk and dawn times independently by up to ±2 hours (15-minute steps), e.g. to dim a little before sunset.
   - Manual taps on the floating button always take precedence and are respected until the next scheduled transition.
 - **2 Dimming Modes**:
   1. **Night Dimmer (Touch-Through) [Default & Recommended]**:
@@ -54,7 +56,8 @@ Aftermarket Android car head units (Allwinner, TS10/Topway, FYT/Joying/TEYES, Ro
 ## Requirements
 
 - Android 8.0+ (API 26+)
-- One permission: **Draw Over Other Apps** (`SYSTEM_ALERT_WINDOW`)
+- One required permission: **Draw Over Other Apps** (`SYSTEM_ALERT_WINDOW`)
+- Optional: **Location**, only if you tap *Use my location* for exact sunset/sunrise times
 
 ---
 
@@ -67,9 +70,9 @@ app/src/
 │   ├── java/com/sleepbutton/app/
 │   │   ├── MainActivity.kt          ← Setup, darkness slider & schedule UI
 │   │   ├── FloatingButtonService.kt ← Foreground overlay service & dimmer filter
-│   │   ├── SeasonalSchedule.kt      ← Timezone & solar declination schedule calculator
-│   │   ├── BootReceiver.kt          ← Auto-start for BOOT_COMPLETED & QUICKBOOT_POWERON
-│   │   └── PermissionUtils.kt       ← Overlay permission checks
+│   │   ├── SeasonalSchedule.kt      ← Sunrise/sunset calculator (location or timezone)
+│   │   ├── ZoneCoordinates.kt       ← Timezone → coordinates table (from tz database)
+│   │   └── BootReceiver.kt          ← Auto-start for BOOT_COMPLETED & QUICKBOOT_POWERON
 │   └── res/
 │       ├── layout/
 │       │   ├── activity_main.xml

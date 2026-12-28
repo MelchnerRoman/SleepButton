@@ -124,6 +124,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:layout_marginBottom="12dp"
+                android:min="15"
                 android:max="95"
                 android:progress="75" />
 
@@ -287,6 +288,59 @@
                 android:textColor="#4FC3F7"
                 android:textSize="12sp"
                 android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnUseLocation"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#3E3E5E"
+                android:text="@string/use_location_btn"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp" />
+
+            <!-- Manual fine-tuning on top of the calculated times -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/offset_desc"
+                android:textColor="#AAFFFFFF"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvSunsetOffset"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp" />
+
+            <SeekBar
+                android:id="@+id/sbSunsetOffset"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:min="-8"
+                android:max="8"
+                android:progress="0" />
+
+            <TextView
+                android:id="@+id/tvSunriseOffset"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp" />
+
+            <SeekBar
+                android:id="@+id/sbSunriseOffset"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:min="-8"
+                android:max="8"
+                android:progress="0" />
 
         </LinearLayout>
 
